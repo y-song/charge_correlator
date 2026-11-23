@@ -1,8 +1,11 @@
 os = $(shell uname -s)
 
-INCFLAGS      = -I$(ROOTSYS)/include -I$(FASTJETDIR)/include -I$(STARPICOPATH)
-INCFLAGS      += -I./src
+STARPICO_INCDIR ?= $(STARPICOPATH)
+STARPICO_LIBDIR ?= $(STARPICOPATH)
+GMP_LIBS ?=
 
+INCFLAGS = -I$(ROOTSYS)/include -I$(FASTJETDIR)/include -I$(STARPICO_INCDIR)
+INCFLAGS += -I./src
 
 ifeq ($(os),Linux)
 CXXFLAGS      = -O2 -fPIC -pipe -Wall -std=c++1z
@@ -49,8 +52,8 @@ LDFLAGS	     += -lEG
 
 ROOTLIBS      = $(shell root-config --libs)
 
-LIBPATH       = $(ROOTLIBS) -L$(FASTJETDIR)/lib -L$(STARPICOPATH)
-LIBS         += -lfastjet -lfastjettools -lTStarJetPico -lRecursiveTools
+LIBPATH = $(ROOTLIBS) -L$(FASTJETDIR)/lib -L$(STARPICO_LIBDIR)
+LIBS += -lfastjet -lfastjettools -lTStarJetPico -lRecursiveTools $(GMP_LIBS)
 
 # for cleanup
 SDIR          = src

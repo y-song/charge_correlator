@@ -20,7 +20,7 @@
 #include <set>
 #include <vector>
 #include <algorithm>
-
+#include <fstream>
 #include <cmath>
 #include <climits>
 
@@ -68,14 +68,29 @@ int main(int argc, const char **argv)
   if (pReader)
   {
     TStarJetPicoTowerCuts *towerCuts = pReader->GetTowerCuts();
-    towerCuts->AddBadTowers("/gpfs01/star/pwg/youqi/run12/final/badtower_isaac.list");
+    TString towerlist = "badtower_isaac.list";
+    std::ifstream testFile(towerlist.Data());
+    if (!testFile.good())
+    {
+        towerlist = "/gpfs01/star/pwg/youqi/run12/final/badtower_isaac.list";
+    }
+    testFile.close();
+    towerCuts->AddBadTowers(towerlist.Data());
   }
 
   // Explicitly add bad run list here
   // --------------------------------
   if (pReader)
   {
-    TString csvfile = "/gpfs01/star/pwg/youqi/run12/final/badrun_isaac.list";
+    // try reading badrun_isaac.list, if doesn't exist, then try absolute path
+    TString csvfile = "badrun_isaac.list";
+    std::ifstream testFile(csvfile.Data());
+    if (!testFile.good())
+    {
+        csvfile = "/gpfs01/star/pwg/youqi/run12/final/badrun_isaac.list";
+    }
+    testFile.close();
+    
     vector<int> badruns;
     if (readinbadrunlist(badruns, csvfile) == false)
     {
