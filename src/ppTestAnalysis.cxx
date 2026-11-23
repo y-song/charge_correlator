@@ -282,7 +282,6 @@ ppTestAnalysis::ppTestAnalysis(const int argc, const char **const argv)
   // Derived rapidity cuts
   // ---------------------
   EtaJetCut = pars.EtaConsCut - pars.R;
-  EtaGhostCut = EtaJetCut + 2.0 * pars.R;
 
   // Jet candidate selectors
   // -----------------------
@@ -305,7 +304,6 @@ ppTestAnalysis::ppTestAnalysis(const int argc, const char **const argv)
   // Initialize jet finding
   // ----------------------
   JetDef = JetDefinition(pars.LargeJetAlgorithm, pars.R);
-
   cout << " R = " << pars.R << endl;
   cout << " Original jet algorithm : " << pars.LargeJetAlgorithm << endl;
   cout << " PtJetMin = " << pars.PtJetMin << endl;
@@ -421,9 +419,6 @@ EVENTRESULT ppTestAnalysis::RunEvent()
     return EVENTRESULT::PROBLEM;
   }
 
-  TList *tracksList = pReader->GetListOfSelectedTracks();
-  //cout << "new event" << endl;
-
   // Fill particle container
   // -----------------------
   for (int i = 0; i < pFullEvent->GetEntries(); ++i)
@@ -436,34 +431,6 @@ EVENTRESULT ppTestAnalysis::RunEvent()
     if (fabs(sv->Eta()) > pars.EtaConsCut)
       continue;
 
-    /*if (pars.intype == INPICO) // only check sDCA at reco level
-    {
-      int trackid = sv->GetTrackID();
-      if (trackid < 0)
-      {
-        // it means it is a track -  not tower
-        //cout << "track" << endl;
-        TStarJetPicoPrimaryTrack *track = (TStarJetPicoPrimaryTrack *)tracksList->At(i);
-        float sDCAxy = track->GetsDCAxy();
-        int charge = track->GetCharge();
-        if (charge == 1 && sDCAxy > 0.5)
-        {
-          //cout << "track charge, sDCA: " << charge << ", " << sDCAxy << endl;
-          continue;
-        }
-        else if (charge == -1 && sDCAxy < -0.5)
-        {
-          //cout << "track charge, sDCA: " << charge << ", " << sDCAxy << endl;
-          continue;
-        }
-      }
-      //else
-      //{
-      //  cout << "tower" << endl;
-      //}
-    }*/
-    //cout << "This track/tower will be pushed back to particles" << endl;
-
     //! setting pid mass for particles from pythia
     if (pars.intype == MCPICO)
     {
@@ -471,7 +438,6 @@ EVENTRESULT ppTestAnalysis::RunEvent()
       double sv_mass = pid->Mass();
       double E = TMath::Sqrt(sv->P() * sv->P() + sv_mass * sv_mass);
       sv->SetPxPyPzE(sv->Px(), sv->Py(), sv->Pz(), E);
-      pttot += sv->Pt();
     }
 
     //! setting pion mass for charged particles and zero mass for towers
@@ -486,7 +452,6 @@ EVENTRESULT ppTestAnalysis::RunEvent()
       double E = TMath::Sqrt(sv->P() * sv->P() + sv_mass * sv_mass);
 
       sv->SetPxPyPzE(sv->Px(), sv->Py(), sv->Pz(), E);
-      pttot += sv->Pt();
     }
 
     // TRACKS
@@ -596,24 +561,33 @@ EVENTRESULT ppTestAnalysis::RunEvent()
     double phi1 = -9;
     double phi2 = -9;
 
+    vector<int> vec(nch);
+    iota(vec.begin(), vec.end(), 0);
+    random_device rd;
+    mt19937 g(rd());
+    shuffle(vec.begin(), vec.end(), g);    
     vector<PseudoJet> ChargedPartVec = sorted_by_pt(ChargedPart.constituents());
 
     if (ChargedPartVec.size() >= 2)
     {
-      qlead = ChargedPartVec.at(0).user_info<JetAnalysisUserInfo>().GetQuarkCharge();
-      qsublead = ChargedPartVec.at(1).user_info<JetAnalysisUserInfo>().GetQuarkCharge();
-      double elead = ChargedPartVec.at(0).e();
-      double esublead = ChargedPartVec.at(1).e();
-      pt1 = ChargedPartVec.at(0).perp();
-      pt2 = ChargedPartVec.at(1).perp();
-      y1 = ChargedPartVec.at(0).rap();
-      y2 = ChargedPartVec.at(1).rap();
-      phi1 = ChargedPartVec.at(0).phi();
-      phi2 = ChargedPartVec.at(1).phi();
+      int leading_index = vec.at(0);
+      int subleading_index = vec.at(1);
+      //cout << leading_index << ", " << subleading_index << endl;
+
+      qlead = ChargedPartVec.at(leading_index).user_info<JetAnalysisUserInfo>().GetQuarkCharge();
+      qsublead = ChargedPartVec.at(subleading_index).user_info<JetAnalysisUserInfo>().GetQuarkCharge();
+      double elead = ChargedPartVec.at(leading_index).e();
+      double esublead = ChargedPartVec.at(subleading_index).e();
+      pt1 = ChargedPartVec.at(leading_index).perp();
+      pt2 = ChargedPartVec.at(subleading_index).perp();
+      y1 = ChargedPartVec.at(leading_index).rap();
+      y2 = ChargedPartVec.at(subleading_index).rap();
+      phi1 = ChargedPartVec.at(leading_index).phi();
+      phi2 = ChargedPartVec.at(subleading_index).phi();
 
       epair = elead + esublead;
       z = elead / (elead + esublead);
-      dr = ChargedPartVec.at(0).delta_R(ChargedPartVec.at(1));
+      dr = ChargedPartVec.at(leading_index).delta_R(ChargedPartVec.at(subleading_index));
       if (qlead * qsublead > 0)
         b = 1;
       else if (qlead * qsublead < 0)
@@ -745,7 +719,6 @@ shared_ptr<TStarJetPicoReader> SetupReader(TChain *chain, const ppTestParameters
 
   return pReader;
 }
-
 //----------------------------------------------------------------------
 void TurnOffCuts(std::shared_ptr<TStarJetPicoReader> pReader)
 {
@@ -753,7 +726,7 @@ void TurnOffCuts(std::shared_ptr<TStarJetPicoReader> pReader)
   pReader->SetProcessTowers(false);
   TStarJetPicoEventCuts *evCuts = pReader->GetEventCuts();
   evCuts->SetTriggerSelection("All"); // All, MB, HT, pp, ppHT, ppJP
-  evCuts->SetVertexZCut(999);
+  evCuts->SetVertexZCut(30);
   evCuts->SetRefMultCut(0);
   evCuts->SetVertexZDiffCut(999999);
 
